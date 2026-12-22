@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0c1018" />
+    <meta name="description" content="카메라나 사진으로 장면을 촬영하고 깊이를 추정해 3D로 살펴보세요." />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="ko_KR" />
+    <meta property="og:title" content="리얼리티뷰" />
+    <meta property="og:description" content="카메라나 사진으로 장면을 촬영하고 깊이를 추정해 3D로 살펴보세요." />
+    <meta property="og:image" content="https://jaeminhan772-art.github.io/bazeview/og.png" />
+    <meta property="og:image:width" content="800" />
+    <meta property="og:image:height" content="400" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />
+    <title>리얼리티뷰</title>
+    <style>
+      html { background: #0c1018; }
+      #root:not(:empty) + #startup-message { display: none; }
+      #startup-message { color: #edf1fa; font: 15px/1.75 Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; word-break: keep-all; max-width: 34rem; padding: 42px 24px; margin: auto; }
+      #startup-message h1 { font-size: 24px; margin: 0 0 8px; }
+      #startup-message p { color: #acb7ca; margin: 0 0 16px; }
+      #startup-message a { color: #a1baff; display: inline-block; padding: 5px 0; text-underline-offset: 3px; }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <section id="startup-message" aria-labelledby="startup-title">
+      <h1 id="startup-title">리얼리티뷰를 여는 중이에요</h1>
+      <p>화면이 계속 열리지 않으면 다시 불러와 주세요.</p>
+      <a href="">다시 불러오기</a>
+    </section>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
