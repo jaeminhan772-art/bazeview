@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { packGLB } from '../src/mesh-glb.ts'
-import { MAX_PHOTOS, MIN_PHOTOS, reconstruct, ScanError } from '../src/reconstruction.ts'
+import { MAX_PHOTOS, MIN_PHOTOS, reconstruct, ScanError, silhouette } from '../src/reconstruction.ts'
 import { scanFrames } from './scan-fixture.mjs'
 
 test('multiple ordered views reconstruct a closed colored surface, not a fixed model', () => {
@@ -61,4 +61,20 @@ test('rejects counts outside 1–20', () => {
   for (const count of [0, MAX_PHOTOS + 1]) {
     assert.throws(() => reconstruct(Array(count).fill(frame), 54, () => {}), error => error instanceof ScanError && error.code === 'count')
   }
+})
+
+test('automatically excludes different wall and floor colors from the scanned surface', () => {
+  const solid = scanFrames({ count: 8 })
+  const room = scanFrames({ count: 8, background: 'room' })
+  room.forEach((frame, i) => {
+    const expected = silhouette(solid[i], i).distance
+    const detected = silhouette(frame, i).distance
+    let overlap = 0, union = 0
+    expected.forEach((distance, j) => {
+      if (distance > 0 && detected[j] > 0) overlap++
+      if (distance > 0 || detected[j] > 0) union++
+    })
+    assert.ok(overlap / union > .98, `view ${i + 1} retains the object without its background`)
+  })
+  assert.ok(reconstruct(room, 54, () => {}).indices.length > 1500)
 })

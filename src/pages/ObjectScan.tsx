@@ -3,9 +3,9 @@ import { Aperture, ArrowLeft, ArrowRight, Box, Camera, Check, Download, Images, 
 import { buildScan, MAX_PHOTOS, MIN_PHOTOS, preparePhoto, type ScanPhoto } from '../scan-client'
 
 const MeshViewer = lazy(() => import('../scan-viewer'))
-const labels: Record<string, string> = { start: '사진 준비 중…', silhouette: '각 사진에서 물체 윤곽 찾는 중…', volume: '여러 각도의 윤곽 맞추는 중…', mesh: '3D 표면 만드는 중…', color: '사진 색상 입히는 중…' }
+const labels: Record<string, string> = { start: '사진 준비 중…', silhouette: '배경을 걸러내고 물체 윤곽 찾는 중…', volume: '물체 윤곽으로 입체 형태 만드는 중…', mesh: '3D 표면 만드는 중…', color: '사진 색상 입히는 중…' }
 const errors: Record<string, string> = {
-  background: '번 사진에서 물체를 배경과 구분하기 어려워요. 단색 배경에서 밝고 고르게 다시 찍어 주세요.',
+  background: '번 사진에서 물체를 배경과 구분하기 어려워요. 물체를 가운데 놓고 윤곽이 또렷하게 다시 찍어 주세요.',
   framing: '번 사진의 물체가 잘렸거나 다른 사진과 크기·위치가 달라요. 같은 위치와 배율로 다시 찍어 주세요.',
   empty: '맞물리는 윤곽을 찾지 못했어요. 같은 물체를 한 바퀴 돌며 찍은 순서인지 확인해 주세요.',
   count: '사진을 1~20장 골라 주세요.',
@@ -146,7 +146,7 @@ export default function ObjectScan({ active }: { active: boolean }) {
           {busy && <button type="button" className="action scan-retry" onClick={() => controller.current?.abort()}>복원 취소</button>}
           {result && <div className="scan-download"><a className="action" href={result.mesh} download="RealityView_3D.glb"><Download size={17} /> GLB 내려받기</a><span role="status">사진 {result.views}장 · 표면 조각 {result.triangles.toLocaleString('ko-KR')}개</span></div>}
           {result && result.views <= 2 && <p className="message scan-muted">사진에 없는 방향의 두께와 모양은 추정한 결과예요.</p>}
-          <div className="capture-tips"><div><Camera size={17} /><strong>촬영하는 법</strong></div><ol><li><Check size={15} /> 물체와 색이 뚜렷하게 다른 단색 배경을 써요.</li><li><Check size={15} /> 한 장은 물체의 윤곽이 잘 보이는 각도에서 찍고, 두 장은 앞뒤를 찍어요.</li><li><Check size={15} /> 세 장 이상은 카메라를 고정하고 물체를 일정한 각도로 돌려 한 바퀴를 찍어요.</li></ol></div>
+          <div className="capture-tips"><div><Camera size={17} /><strong>촬영하는 법</strong></div><ol><li><Check size={15} /> 배경은 자동으로 빼요. 물체는 화면 가운데 두고 윤곽이 또렷하게 찍어요.</li><li><Check size={15} /> 한 장은 물체의 윤곽이 잘 보이는 각도에서 찍고, 두 장은 앞뒤를 찍어요.</li><li><Check size={15} /> 세 장 이상은 카메라를 고정하고 물체를 일정한 각도로 돌려 한 바퀴를 찍어요.</li></ol></div>
         </div>
       </section>
     </div>

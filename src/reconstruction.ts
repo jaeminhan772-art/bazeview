@@ -36,7 +36,34 @@ function distanceFrom(mask: Uint8Array, width: number, height: number, target: n
   return d
 }
 
-export function silhouette(frame: Frame, view: number): Mask {
+// Walk in from all four sides, allowing gradual color changes but stopping at
+// sharp edges. Separate wall, floor and shadow colors can all be background.
+function borderForeground(frame: Frame, threshold: number) {
+  const { width: w, height: h, pixels } = frame
+  const bits = new Uint8Array(w * h).fill(1)
+  const queue = new Int32Array(bits.length)
+  let end = 0
+  const mark = (i: number) => { if (bits[i]) { bits[i] = 0; queue[end++] = i } }
+  for (let x = 0; x < w; x++) { mark(x); mark((h - 1) * w + x) }
+  for (let y = 0; y < h; y++) { mark(y * w); mark(y * w + w - 1) }
+  const limit = threshold * threshold
+  for (let head = 0; head < end; head++) {
+    const i = queue[head], x = i % w, p = i * 4
+    const follow = (j: number) => {
+      if (!bits[j]) return
+      const q = j * 4
+      const r = pixels[p] - pixels[q], g = pixels[p + 1] - pixels[q + 1], b = pixels[p + 2] - pixels[q + 2]
+      if (r * r + g * g + b * b <= limit) mark(j)
+    }
+    if (x > 0) follow(i - 1)
+    if (x + 1 < w) follow(i + 1)
+    if (i >= w) follow(i - w)
+    if (i + w < bits.length) follow(i + w)
+  }
+  return bits
+}
+
+function solidForeground(frame: Frame) {
   const { width: w, height: h, pixels } = frame
   const edge: number[] = []
   for (let x = 0; x < w; x += 3) edge.push(x, (h - 1) * w + x)
@@ -47,36 +74,59 @@ export function silhouette(frame: Frame, view: number): Mask {
     return Math.hypot(pixels[k] - bg[0], pixels[k + 1] - bg[1], pixels[k + 2] - bg[2])
   }
   const variation = percentile(edge.map(contrast), .82)
-  if (variation > 55) throw new ScanError('background', view)
+  if (variation > 55) return null
   const threshold = Math.max(24, variation * 1.5 + 12)
-  const bits = Uint8Array.from({ length: w * h }, (_, i) => contrast(i) > threshold ? 1 : 0)
+  return Uint8Array.from({ length: w * h }, (_, i) => contrast(i) > threshold ? 1 : 0)
+}
 
-  // Ignore small disconnected shadows or dust by keeping the largest foreground component.
+function foregroundComponent(bits: Uint8Array, w: number, h: number, centered: boolean) {
   const visited = new Uint8Array(bits.length)
   const queue = new Int32Array(bits.length)
   let largest = new Int32Array(0)
+  let bestScore = 0
   for (let start = 0; start < bits.length; start++) {
     if (!bits[start] || visited[start]) continue
     queue[0] = start; visited[start] = 1
-    let end = 1
+    let end = 1, central = 0
     for (let head = 0; head < end; head++) {
       const i = queue[head], x = i % w
+      const y = (i / w) | 0
+      if (x > w * .25 && x < w * .75 && y > h * .25 && y < h * .75) central++
       const add = (n: number) => { if (bits[n] && !visited[n]) { visited[n] = 1; queue[end++] = n } }
       if (x > 0) add(i - 1)
       if (x + 1 < w) add(i + 1)
       if (i >= w) add(i - w)
       if (i + w < bits.length) add(i + w)
     }
-    if (end > largest.length) largest = queue.slice(0, end)
+    if (centered && (central < .002 * bits.length || central < .10 * end)) continue
+    const score = centered ? end + 3 * central : end
+    if (score > bestScore) { bestScore = score; largest = queue.slice(0, end) }
   }
-  if (largest.length < .012 * w * h || largest.length > .84 * w * h) throw new ScanError('background', view)
-  bits.fill(0)
+  if (largest.length < .012 * w * h || largest.length > .84 * w * h) return null
   let left = w, top = h, right = 0, bottom = 0
   for (const i of largest) {
     const x = i % w, y = (i / w) | 0
-    bits[i] = 1; left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y)
+    left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y)
   }
-  if (left < 2 || top < 2 || right >= w - 2 || bottom >= h - 2) throw new ScanError('framing', view)
+  return { largest, left, right, top, bottom, clipped: left < 2 || top < 2 || right >= w - 2 || bottom >= h - 2 }
+}
+
+export function silhouette(frame: Frame, view: number): Mask {
+  const { width: w, height: h } = frame
+  const solid = solidForeground(frame)
+  let component = solid ? foregroundComponent(solid, w, h, false) : null
+  let clipped = component?.clipped
+  if (!component || component.clipped) {
+    for (const threshold of [42, 29, 19]) {
+      const candidate = foregroundComponent(borderForeground(frame, threshold), w, h, true)
+      if (candidate?.clipped) clipped = true
+      if (candidate && !candidate.clipped) { component = candidate; break }
+    }
+  }
+  if (!component || component.clipped) throw new ScanError(clipped ? 'framing' : 'background', view)
+  const { largest, left, right, top, bottom } = component
+  const bits = new Uint8Array(w * h)
+  for (const i of largest) bits[i] = 1
   const outside = distanceFrom(bits, w, h, 1)
   const inside = distanceFrom(bits, w, h, 0)
   for (let i = 0; i < inside.length; i++) inside[i] = bits[i] ? inside[i] - .5 : .5 - outside[i]
