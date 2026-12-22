@@ -18,12 +18,12 @@ export default function Home() {
     </div></header>
     <main id="studio" className="main">
       <div className="intro"><div className="breadcrumb">리얼리티뷰 <ChevronRight size={14} /> <span>스튜디오</span></div>
-        <h1>3D 변환 스튜디오</h1><p>{mode === 'object' ? '한 물체를 여러 각도에서 찍어, 표면과 색까지 3D로 복원해 보세요.' : '카메라로 담거나 사진을 불러와, 평면 이미지에 깊이를 더해 보세요.'}</p></div>
+        <h1>3D 변환 스튜디오</h1><p>{mode === 'object' ? '한 물체를 1~20장 찍어 컬러 3D 모델을 만들어 보세요.' : '카메라로 담거나 사진을 불러와, 평면 이미지에 깊이를 더해 보세요.'}</p></div>
       <div className="studio-mode" role="group" aria-label="변환 방식">
-        <button type="button" aria-pressed={mode === 'object'} onClick={() => setMode('object')}><Box size={18} /><span><strong>고품질 물체 스캔</strong><small>여러 각도의 사진</small></span></button>
+        <button type="button" aria-pressed={mode === 'object'} onClick={() => setMode('object')}><Box size={18} /><span><strong>고품질 물체 스캔</strong><small>1~20장으로 모델 만들기</small></span></button>
         <button type="button" aria-pressed={mode === 'fast'} onClick={() => setMode('fast')}><Layers3 size={18} /><span><strong>한 장 빠른 변환</strong><small>사진 한 장으로 깊이 추정</small></span></button>
       </div>
-      <div id="guide" className="help-panel" hidden={!help}><strong>사용 안내</strong><p>{mode === 'object' ? '단색 배경 앞에서 카메라를 물체 중간 높이에 두고, 물체를 조금씩 돌려 한 바퀴를 찍어 주세요. 예를 들어 24장이면 약 15°씩 돌리고, 마지막에 처음 각도를 다시 찍지 않아도 돼요. 사진의 배율과 방향을 유지하고 촬영 순서대로 넣어 주세요.' : '사진을 준비한 뒤 ‘3D 변환’을 눌러 주세요. 처음에는 모델을 내려받는 데 시간이 걸릴 수 있어요. 3D 화면은 드래그나 방향키로 돌릴 수 있어요.'}</p></div>
+      <div id="guide" className="help-panel" hidden={!help}><strong>사용 안내</strong><p>{mode === 'object' ? '단색 배경에서 물체가 잘리지 않게 찍어 주세요. 한두 장으로 만들면 사진에 없는 방향의 두께와 모양은 추정해요. 세 장 이상은 물체를 일정한 각도로 돌려 한 바퀴를 찍고 촬영 순서대로 넣어 주세요.' : '사진을 준비한 뒤 ‘3D 변환’을 눌러 주세요. 처음에는 모델을 내려받는 데 시간이 걸릴 수 있어요. 3D 화면은 드래그나 방향키로 돌릴 수 있어요.'}</p></div>
       <section hidden={mode !== 'object'} aria-label="고품질 물체 스캔"><ObjectScan active={mode === 'object'} /></section>
       {mode === 'fast' && <FastScan />}
     </main>

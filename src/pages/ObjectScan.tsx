@@ -8,6 +8,7 @@ const errors: Record<string, string> = {
   background: '번 사진에서 물체를 배경과 구분하기 어려워요. 단색 배경에서 밝고 고르게 다시 찍어 주세요.',
   framing: '번 사진의 물체가 잘렸거나 다른 사진과 크기·위치가 달라요. 같은 위치와 배율로 다시 찍어 주세요.',
   empty: '맞물리는 윤곽을 찾지 못했어요. 같은 물체를 한 바퀴 돌며 찍은 순서인지 확인해 주세요.',
+  count: '사진을 1~20장 골라 주세요.',
   unexpected: '이 기기에서 복원하지 못했어요. 표준 품질로 다시 시도해 주세요.',
 }
 
@@ -120,7 +121,7 @@ export default function ObjectScan({ active }: { active: boolean }) {
   return <>
     <div className="workspace scan-workspace">
       <section className="panel" aria-labelledby="scan-input-title">
-        <div className="panel-heading"><span className="panel-icon"><ScanLine size={20} /></span><div><h2 id="scan-input-title">스캔 사진</h2><p>한 물체를 한 바퀴 찍은 사진 20~48장</p></div><span className="step">01</span></div>
+        <div className="panel-heading"><span className="panel-icon"><ScanLine size={20} /></span><div><h2 id="scan-input-title">스캔 사진</h2><p>원하는 만큼 촬영하거나 골라 주세요 ({MIN_PHOTOS}~{MAX_PHOTOS}장)</p></div><span className="step">01</span></div>
         <div className="source-body scan-source">
           <input ref={input} name="scan-photos" type="file" accept="image/*,.heic,.heif" aria-label="스캔용 사진" multiple hidden onChange={chooseFiles} />
           <input ref={camera} name="scan-camera" type="file" accept="image/*" capture="environment" aria-label="스캔용 사진 촬영" hidden onChange={chooseFiles} />
@@ -128,10 +129,9 @@ export default function ObjectScan({ active }: { active: boolean }) {
             {photos.length ? <ol className="scan-photos" aria-label="촬영 순서">{photos.map((photo, index) => <li key={photo.id}>
               <button className="use-scan-photo" type="button" disabled={lockPhotos} aria-pressed={selected === photo.id} aria-label={`${index + 1}번 사진 선택`} onClick={() => setSelected(photo.id)}><img src={photo.thumbnail} width={100} height={100} alt="" loading={index >= 8 ? 'lazy' : 'eager'} /><span>{index + 1}</span></button>
               <button className="remove-scan-photo" type="button" disabled={lockPhotos} aria-label={`${index + 1}번 사진 빼기`} onClick={() => removePhoto(photo.id)}><X size={15} /></button>
-            </li>)}</ol> : <div className="scan-empty"><div className="empty-symbol"><Images size={27} strokeWidth={1.55} /></div><strong>여러 방향에서 찍은 사진을 골라 주세요</strong><p>사진 보관함에서 한꺼번에 고르거나 여기로 끌어오세요.</p></div>}
+            </li>)}</ol> : <div className="scan-empty"><div className="empty-symbol"><Images size={27} strokeWidth={1.55} /></div><strong>사진 한 장으로도 시작할 수 있어요</strong><p>바로 촬영하거나 사진 보관함에서 골라 주세요.</p></div>}
           </div>
-          <div className="scan-pick"><div className="scan-select-actions"><button type="button" className="action" disabled={lockPhotos || photos.length >= MAX_PHOTOS} onClick={() => input.current?.click()}><ImagePlus size={17} /> 사진 고르기</button><button type="button" className="action scan-camera" disabled={lockPhotos || photos.length >= MAX_PHOTOS} onClick={() => camera.current?.click()}><Camera size={16} /> 촬영</button></div><span className="scan-count" role="status"><strong>{photos.length}장</strong><span>{checking ? '사진 확인 중…' : needed ? `${needed}장 더 필요해요` : '스캔 준비 완료'}</span></span></div>
-          <progress className="scan-progress" aria-label="필요한 스캔 사진 수" max={MIN_PHOTOS} value={Math.min(photos.length, MIN_PHOTOS)} />
+          <div className="scan-pick"><div className="scan-select-actions"><button type="button" className="action" disabled={lockPhotos || photos.length >= MAX_PHOTOS} onClick={() => input.current?.click()}><ImagePlus size={17} /> 사진 고르기</button><button type="button" className="action scan-camera" disabled={lockPhotos || photos.length >= MAX_PHOTOS} onClick={() => camera.current?.click()}><Camera size={16} /> 촬영</button></div><span className="scan-count" role="status"><strong>{photos.length}/{MAX_PHOTOS}장</strong><span>{checking ? '사진 확인 중…' : needed ? '사진을 추가해 주세요' : photos.length === MAX_PHOTOS ? '최대 장수에 도달했어요' : '지금 이 장수로 만들 수 있어요'}</span></span></div>
           {photos.length > 1 && <div className="scan-order"><p>{currentIndex < 0 ? '촬영 순서대로 배열해 주세요.' : `${currentIndex + 1}번 사진 선택됨`}</p><div className="scan-order-buttons"><button type="button" className="action" disabled={lockPhotos || currentIndex <= 0} onClick={() => movePhoto(-1)}><ArrowLeft size={14} /> 앞으로</button><button type="button" className="action" disabled={lockPhotos || currentIndex < 0 || currentIndex === photos.length - 1} onClick={() => movePhoto(1)}>뒤로 <ArrowRight size={14} /></button></div></div>}
           <div className="scan-quality"><span>표면 해상도</span><div className="switch" role="group" aria-label="표면 해상도"><button type="button" disabled={busy} aria-pressed={resolution === 80} onClick={() => setResolution(80)}>표준</button><button type="button" disabled={busy} aria-pressed={resolution === 104} onClick={() => setResolution(104)}>고품질</button></div></div>
           <button type="button" className="convert" disabled={!!needed || lockPhotos} onClick={() => void run()}><Sparkles size={18} /> {busy ? '3D 복원 중…' : '3D 모델 만들기'}</button>
@@ -140,12 +140,13 @@ export default function ObjectScan({ active }: { active: boolean }) {
         </div>
       </section>
       <section className="panel" aria-labelledby="scan-result-title">
-        <div className="panel-heading"><span className="panel-icon"><Box size={20} /></span><div><h2 id="scan-result-title">복원 모델</h2><p>여러 사진을 합친 컬러 3D 결과</p></div><span className="step">02</span></div>
+        <div className="panel-heading"><span className="panel-icon"><Box size={20} /></span><div><h2 id="scan-result-title">복원 모델</h2><p>사진의 윤곽과 색으로 만든 3D 결과</p></div><span className="step">02</span></div>
         <div className="result-body scan-result">
           {result && active ? <Suspense fallback={<div className="scan-stage"><p>3D 화면을 준비하는 중…</p></div>}><MeshViewer url={result.mesh} /></Suspense> : <div className="scan-stage"><OrbitGuide /><strong role="status">{progress ? labels[progress.stage] : '복원한 모델이 여기에 표시돼요'}</strong>{progress ? <div className="reconstruction-meter"><progress max={100} value={progress.percent} aria-label="3D 복원 진행률" /><span>{progress.percent}%</span></div> : <p>앞·옆·뒤 윤곽을 합쳐 하나의 3D 표면을 만들어요.</p>}</div>}
           {busy && <button type="button" className="action scan-retry" onClick={() => controller.current?.abort()}>복원 취소</button>}
           {result && <div className="scan-download"><a className="action" href={result.mesh} download="RealityView_3D.glb"><Download size={17} /> GLB 내려받기</a><span role="status">사진 {result.views}장 · 표면 조각 {result.triangles.toLocaleString('ko-KR')}개</span></div>}
-          <div className="capture-tips"><div><Camera size={17} /><strong>한 바퀴 촬영하는 법</strong></div><ol><li><Check size={15} /> 물체와 색이 뚜렷하게 다른 단색 배경을 써요.</li><li><Check size={15} /> 카메라를 물체 중간 높이에 고정하고 물체를 조금씩 돌려요.</li><li><Check size={15} /> 한 바퀴를 일정한 간격으로 찍고 촬영 순서대로 넣어요.</li></ol></div>
+          {result && result.views <= 2 && <p className="message scan-muted">사진에 없는 방향의 두께와 모양은 추정한 결과예요.</p>}
+          <div className="capture-tips"><div><Camera size={17} /><strong>촬영하는 법</strong></div><ol><li><Check size={15} /> 물체와 색이 뚜렷하게 다른 단색 배경을 써요.</li><li><Check size={15} /> 한 장은 물체의 윤곽이 잘 보이는 각도에서 찍고, 두 장은 앞뒤를 찍어요.</li><li><Check size={15} /> 세 장 이상은 카메라를 고정하고 물체를 일정한 각도로 돌려 한 바퀴를 찍어요.</li></ol></div>
         </div>
       </section>
     </div>

@@ -1,8 +1,10 @@
 export type Frame = { width: number; height: number; pixels: Uint8ClampedArray }
+export const MIN_PHOTOS = 1
+export const MAX_PHOTOS = 20
 type Mask = Frame & { distance: Float32Array; left: number; right: number; top: number; bottom: number; center: number }
 export type Geometry = { positions: Float32Array; normals: Float32Array; colors: Float32Array; indices: Uint32Array }
 export class ScanError extends Error {
-  readonly code: 'background' | 'framing' | 'empty'
+  readonly code: 'background' | 'framing' | 'empty' | 'count'
   readonly view?: number
   constructor(code: ScanError['code'], view?: number) { super(code); this.code = code; this.view = view }
 }
@@ -90,7 +92,7 @@ function sample(mask: Mask, u: number, v: number) {
 const edges = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]]
 
 export function reconstruct(frames: Frame[], resolution: number, progress: (stage: string, percent: number) => void): Geometry {
-  if (frames.length < 8) throw new ScanError('empty')
+  if (frames.length < MIN_PHOTOS || frames.length > MAX_PHOTOS) throw new ScanError('count')
   const masks = frames.map((frame, i) => {
     if (Math.abs(frame.width / frame.height - frames[0].width / frames[0].height) > .1) throw new ScanError('framing', i)
     const mask = silhouette(frame, i)
@@ -116,9 +118,16 @@ export function reconstruct(frames: Frame[], resolution: number, progress: (stag
     const angle = i * 2 * Math.PI / masks.length
     return { mask, c: Math.cos(angle), s: Math.sin(angle), u: (mask.width - 1) / 2 + centerX, v: (mask.height - 1) / 2 + centerY }
   })
+  // One view (or a front/back pair) leaves the depth unconstrained. Give the
+  // silhouette a bounded, rounded thickness instead of extending to the grid edge.
+  const shallow = cams.length <= 2
+  const halfDepth = Math.max(scale * 2, Math.min(median(masks.map(m => m.right - m.left)), medianHeight) * .22)
+  const allowOutlier = cams.length >= 8
   const field = new Float32Array(n * plane).fill(-8)
   for (let z = 1; z < n - 1; z++) {
     const wz = (z - mid) * scale
+    if (shallow && Math.abs(wz) > halfDepth + 8) continue
+    const bevel = shallow ? scale * 2 * (wz / halfDepth) ** 2 : 0
     const u = cams.map(cam => Float32Array.from({ length: n }, (_, x) => cam.u + cam.c * (x - mid) * scale - cam.s * wz))
     for (let y = 1; y < n - 1; y++) {
       const wy = (y - mid) * scale
@@ -128,10 +137,12 @@ export function reconstruct(frames: Frame[], resolution: number, progress: (stag
         for (let i = 0; i < cams.length; i++) {
           const d = sample(cams[i].mask, u[i][x], v[i])
           if (d < min) { next = min; min = d } else if (d < next) next = d
-          if (next < -8) break
+          if ((allowOutlier ? next : min) < -8.22) break
         }
-        // The second-most restrictive view tolerates one imperfect outline without inventing geometry.
-        field[index(x, y, z)] = Math.max(-8, Math.min(8, next + .22))
+        // Keep every available constraint when there are only a few views.
+        const outline = (allowOutlier ? next : min) + .22 - bevel
+        const distance = shallow ? Math.min(outline, halfDepth - Math.abs(wz)) : outline
+        field[index(x, y, z)] = Math.max(-8, Math.min(8, distance))
       }
     }
     if (z % 3 === 0) progress('volume', 29 + Math.round(z * 45 / n))
@@ -191,6 +202,7 @@ export function reconstruct(frames: Frame[], resolution: number, progress: (stag
       const location = py * mask.width + px, margin = mask.distance[location]
       if (margin < 1) continue
       const facing = Math.max(0, normals[i] * cam.s + normals[i + 2] * cam.c)
+      if (shallow && facing < .05) continue
       const weight = (.003 + facing ** 5) * Math.min(1, margin / 5)
       red += toLinear[mask.pixels[location * 4]] * weight
       green += toLinear[mask.pixels[location * 4 + 1]] * weight

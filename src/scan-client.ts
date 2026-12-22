@@ -1,7 +1,6 @@
 import type { Frame } from './reconstruction'
 
-export const MIN_PHOTOS = 20
-export const MAX_PHOTOS = 48
+export { MIN_PHOTOS, MAX_PHOTOS } from './reconstruction'
 export type ScanPhoto = { id: string; name: string; frame: Frame; thumbnail: string }
 export type ScanResult = { glb: ArrayBuffer; triangles: number }
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { packGLB } from '../src/mesh-glb.ts'
-import { reconstruct, ScanError } from '../src/reconstruction.ts'
+import { MAX_PHOTOS, MIN_PHOTOS, reconstruct, ScanError } from '../src/reconstruction.ts'
 import { scanFrames } from './scan-fixture.mjs'
 
 test('multiple ordered views reconstruct a closed colored surface, not a fixed model', () => {
@@ -39,4 +39,26 @@ test('a photo without a foreground object identifies the offending view', () => 
   const frames = scanFrames()
   frames[3].pixels.fill(241)
   assert.throws(() => reconstruct(frames, 40, () => {}), error => error instanceof ScanError && error.code === 'background' && error.view === 3)
+})
+
+test('one or two views produce a bounded approximation; sparse orbits also reconstruct', () => {
+  assert.equal(MIN_PHOTOS, 1)
+  for (const count of [1, 2, 3, 7]) {
+    const { positions, indices } = reconstruct(scanFrames({ count }), 54, () => {})
+    assert.ok(indices.length > 1500, `${count} views`)
+    assert.ok(positions.every(Number.isFinite))
+    if (count <= 2) {
+      const depth = positions.filter((_, i) => i % 3 === 2)
+      assert.ok(Math.max(...depth) - Math.min(...depth) > .2)
+      assert.ok(depth.every(z => Math.abs(z) < .5), 'depth stays away from grid bounds')
+    }
+  }
+})
+
+test('rejects counts outside 1–20', () => {
+  assert.equal(MAX_PHOTOS, 20)
+  const [frame] = scanFrames({ count: 1 })
+  for (const count of [0, MAX_PHOTOS + 1]) {
+    assert.throws(() => reconstruct(Array(count).fill(frame), 54, () => {}), error => error instanceof ScanError && error.code === 'count')
+  }
 })
