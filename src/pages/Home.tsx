@@ -23,7 +23,7 @@ export default function Home() {
         <button type="button" aria-pressed={mode === 'object'} onClick={() => setMode('object')}><Box size={18} /><span><strong>고품질 물체 스캔</strong><small>1~20장으로 모델 만들기</small></span></button>
         <button type="button" aria-pressed={mode === 'fast'} onClick={() => setMode('fast')}><Layers3 size={18} /><span><strong>한 장 빠른 변환</strong><small>사진 한 장으로 깊이 추정</small></span></button>
       </div>
-      <div id="guide" className="help-panel" hidden={!help}><strong>사용 안내</strong><p>{mode === 'object' ? '단색 배경에서 물체가 잘리지 않게 찍어 주세요. 한두 장으로 만들면 사진에 없는 방향의 두께와 모양은 추정해요. 세 장 이상은 물체를 일정한 각도로 돌려 한 바퀴를 찍고 촬영 순서대로 넣어 주세요.' : '사진을 준비한 뒤 ‘3D 변환’을 눌러 주세요. 처음에는 모델을 내려받는 데 시간이 걸릴 수 있어요. 3D 화면은 드래그나 방향키로 돌릴 수 있어요.'}</p></div>
+      <div id="guide" className="help-panel" hidden={!help}><strong>사용 안내</strong><p>{mode === 'object' ? '배경은 자동으로 제외해요. 물체를 가운데 놓고 윤곽이 잘리지 않게 찍어 주세요. 배경과 물체의 색이 비슷하거나 배경이 복잡하면 단순하고 대비가 높은 배경이 좋아요. 세 장 이상은 한 바퀴를 일정한 간격으로 찍고 촬영 순서대로 넣어 주세요.' : '사진을 준비한 뒤 ‘3D 변환’을 눌러 주세요. 처음에는 모델을 내려받는 데 시간이 걸릴 수 있어요. 3D 화면은 드래그나 방향키로 돌릴 수 있어요.'}</p></div>
       <section hidden={mode !== 'object'} aria-label="고품질 물체 스캔"><ObjectScan active={mode === 'object'} /></section>
       {mode === 'fast' && <FastScan />}
     </main>

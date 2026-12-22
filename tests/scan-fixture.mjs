@@ -1,5 +1,5 @@
 // Render orthographic views of overlapping colored ellipsoids using analytic ray intersections.
-export function scanFrames({ count = 20, width = 160, height = 140, shape = 'vase' } = {}) {
+export function scanFrames({ count = 20, width = 160, height = 140, shape = 'vase', background = 'solid' } = {}) {
   const shapes = shape === 'vase'
     ? [[0, -.20, 0, .76, .63, .59], [.23, .52, 0, .37, .49, .35], [.56, -.13, .13, .46, .26, .24]]
     : [[0, 0, 0, .54, .88, .45], [0, .72, 0, .60, .22, .47]]
@@ -9,6 +9,11 @@ export function scanFrames({ count = 20, width = 160, height = 140, shape = 'vas
     for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
       const u = (x - (width - 1) / 2) / scale, v = -(y - (height - 1) / 2) / scale
       let depth = -Infinity, color = [240, 239, 235]
+      if (background === 'room') {
+        const shade = Math.round(21 * x / width + 19 * y / height)
+        color = y > .58 * height ? [192 + shade, 132 + shade, 72 + shade]
+          : x < .31 * width ? [55 + shade, 115 + shade, 64 + shade] : [210 + shade, 198 + shade, 160 + shade]
+      }
       for (const [cx, cy, cz, rx, ry, rz] of shapes) {
         const ox = (c * u - cx) / rx, oy = (v - cy) / ry, oz = (-s * u - cz) / rz
         const dx = s / rx, dz = c / rz
