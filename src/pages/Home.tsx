@@ -2,11 +2,36 @@ import React, { useEffect, useRef, useState } from 'react'
 import { Aperture, Box, Camera, ChevronRight, CircleHelp, Crosshair, ImagePlus, Layers3, LockKeyhole, Mouse, ScanLine, Sparkles, Upload } from 'lucide-react'
 import Viewer from '../viewer'
 import { estimateDepth, type DepthFrame } from '../depth'
+import ObjectScan from './ObjectScan'
 
 type Photo = { url: string; width: number; height: number }
 type CameraState = 'idle' | 'opening' | 'on'
 
 export default function Home() {
+  const [mode, setMode] = useState<'object' | 'fast'>('object')
+  const [help, setHelp] = useState(false)
+  return <>
+    <a className="skip" href="#studio">스튜디오로 바로가기</a>
+    <header className="topbar"><div className="top-inner">
+      <div className="brand"><span className="brand-mark"><Box size={21} /></span><span>리얼리티뷰<small translate="no">RealityView</small></span></div>
+      <div className="top-actions"><span className="local-badge"><span /> 기기에서 처리</span><button type="button" className="help-button" onClick={() => setHelp(!help)} aria-expanded={help} aria-controls="guide"><CircleHelp size={17} /> 사용 안내</button></div>
+    </div></header>
+    <main id="studio" className="main">
+      <div className="intro"><div className="breadcrumb">리얼리티뷰 <ChevronRight size={14} /> <span>스튜디오</span></div>
+        <h1>3D 변환 스튜디오</h1><p>{mode === 'object' ? '한 물체를 여러 각도에서 찍어, 표면과 색까지 3D로 복원해 보세요.' : '카메라로 담거나 사진을 불러와, 평면 이미지에 깊이를 더해 보세요.'}</p></div>
+      <div className="studio-mode" role="group" aria-label="변환 방식">
+        <button type="button" aria-pressed={mode === 'object'} onClick={() => setMode('object')}><Box size={18} /><span><strong>고품질 물체 스캔</strong><small>여러 각도의 사진</small></span></button>
+        <button type="button" aria-pressed={mode === 'fast'} onClick={() => setMode('fast')}><Layers3 size={18} /><span><strong>한 장 빠른 변환</strong><small>사진 한 장으로 깊이 추정</small></span></button>
+      </div>
+      <div id="guide" className="help-panel" hidden={!help}><strong>사용 안내</strong><p>{mode === 'object' ? '단색 배경 앞에서 카메라를 물체 중간 높이에 두고, 물체를 조금씩 돌려 한 바퀴를 찍어 주세요. 예를 들어 24장이면 약 15°씩 돌리고, 마지막에 처음 각도를 다시 찍지 않아도 돼요. 사진의 배율과 방향을 유지하고 촬영 순서대로 넣어 주세요.' : '사진을 준비한 뒤 ‘3D 변환’을 눌러 주세요. 처음에는 모델을 내려받는 데 시간이 걸릴 수 있어요. 3D 화면은 드래그나 방향키로 돌릴 수 있어요.'}</p></div>
+      <section hidden={mode !== 'object'} aria-label="고품질 물체 스캔"><ObjectScan active={mode === 'object'} /></section>
+      {mode === 'fast' && <FastScan />}
+    </main>
+    <footer className="footer"><span>리얼리티뷰</span><span><Upload size={14} /> 앱에 사진을 보관하지 않아요</span></footer>
+  </>
+}
+
+function FastScan() {
   const input = useRef<HTMLInputElement>(null)
   const video = useRef<HTMLVideoElement>(null)
   const stream = useRef<MediaStream | null>(null)
@@ -19,7 +44,6 @@ export default function Home() {
   const [preview, setPreview] = useState<'example' | 'original' | 'depth'>('example')
   const [strength, setStrength] = useState(100)
   const [dragging, setDragging] = useState(false)
-  const [help, setHelp] = useState(false)
   const [loadingPhoto, setLoadingPhoto] = useState(false)
   const [progress, setProgress] = useState<string | null>(null)
   const [error, setError] = useState('')
@@ -134,15 +158,6 @@ export default function Home() {
   const example = preview === 'example'
 
   return <>
-    <a className="skip" href="#studio">스튜디오로 바로가기</a>
-    <header className="topbar"><div className="top-inner">
-      <div className="brand"><span className="brand-mark"><Box size={21} /></span><span>리얼리티뷰<small translate="no">RealityView</small></span></div>
-      <div className="top-actions"><span className="local-badge"><span /> 브라우저에서 처리</span><button type="button" className="help-button" onClick={() => setHelp(!help)} aria-expanded={help} aria-controls="guide"><CircleHelp size={17} /> 사용 안내</button></div>
-    </div></header>
-    <main id="studio" className="main">
-      <div className="intro"><div className="breadcrumb">리얼리티뷰 <ChevronRight size={14} /> <span>스튜디오</span></div>
-        <h1>3D 변환 스튜디오</h1><p>카메라로 담거나 사진을 불러와, 평면 이미지에 깊이를 더해 보세요.</p></div>
-      <div id="guide" className="help-panel" hidden={!help}><strong>사용 안내</strong><p>사진을 준비한 뒤 ‘3D 변환’을 눌러 주세요. 처음에는 모델을 내려받는 데 시간이 걸릴 수 있어요. 3D 화면은 드래그나 방향키로 돌리고, 확대·축소 버튼으로 크기를 조절할 수 있어요.</p></div>
       <div className="workspace">
         <section className="panel" aria-labelledby="source-title">
           <div className="panel-heading"><span className="panel-icon"><ScanLine size={20} /></span><div><h2 id="source-title">원본 이미지</h2><p>장면을 촬영하거나 불러오세요</p></div><span className="step">01</span></div>
@@ -177,7 +192,5 @@ export default function Home() {
       </div>
       <div className="notes"><p><LockKeyhole size={16} /> 사진은 이 기기에서만 처리하며 외부로 보내지 않아요.</p><p><Crosshair size={16} /> 한 장의 사진으로 상대 깊이를 추정해요. 보이지 않는 뒷면은 만들지 않아요.</p></div>
       <div role="status" className="sr-only">{progress || (result ? '3D 변환이 끝났어요.' : photo ? '원본 사진을 불러왔어요.' : '')}</div>
-    </main>
-    <footer className="footer"><span>리얼리티뷰</span><span><Upload size={14} /> 사진 보관 안 함</span></footer>
   </>
 }
